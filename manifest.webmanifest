@@ -1,0 +1,38 @@
+{
+  "name": "운세 올인원 ― 콘의 점집 (무료판)",
+  "short_name": "콘의 점집",
+  "description": "20가지 점술과 오늘의 운세를 여우 점술사 콘이 한꺼번에 읽어 주는 점술 소프트웨어.",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf3e3",
+  "theme_color": "#8f2a20",
+  "categories": [
+    "entertainment",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
