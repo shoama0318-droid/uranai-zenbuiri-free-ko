@@ -2,7 +2,7 @@
    앱 본체 한 벌을 캐시해 오프라인에서도 열 수 있게 한다. 외부 통신은 하지 않는다.
    갱신할 때는 캐시 이름 버전을 올릴 것. */
 "use strict";
-const CACHE = "uranai-zenbuiri-ko-free-v1.0.0";
+const CACHE = "uranai-zenbuiri-ko-free-v1.1.0";
 const ASSETS = ["./", "index.html", "manifest.webmanifest",
   "icon-192.png", "icon-512.png", "icon-maskable-512.png",
   "apple-touch-icon.png", "favicon-32.png"];

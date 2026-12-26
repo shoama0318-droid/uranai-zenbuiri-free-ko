@@ -128,6 +128,7 @@ p{line-height:1.75;margin:6px 0}
 .method .m-sub{font-size:10.5px;color:var(--ink2);margin-top:1px;line-height:1.35}
 .method.locked{opacity:.55}
 .method .lock{position:absolute;top:3px;right:5px;font-size:10px;color:var(--kin)}
+.method .lock svg{width:11px;height:11px;vertical-align:-1px;margin-right:2px}
 /* ---------- forms ---------- */
 .field{margin:10px 0}
 .field label{display:block;font-size:13px;letter-spacing:.1em;color:var(--ai);margin-bottom:5px}
@@ -347,11 +348,89 @@ body.font-large h3{font-size:16.5px}
 /* ============================================================
    ============================================================ */
 const EDITION = "free";
-const IS_FREE = EDITION === "free";
+let IS_FREE = EDITION === "free";
 const FREE_METHODS = ["numerology", "tarot", "omikuji"];
 const FREE_SCREENS = ["home", "methods", "zukan", "settings"];
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 const LS_KEY = "uranai-zenbuiri-ko-v1";
+
+/* Unlock code: full features are built into the free edition and
+   unlocked with a buyer code. Only a SHA-256 hash is stored here. */
+/*UNLOCK_STRINGS_START*/
+const U = {
+  konLine: "거기서부터는 정식판의 즐거움이야, 자기야. 구매자 파일에 있는 해제 코드를 넣어 줘. 모든 점술에 궁합·질문까지 전부 읽어 줄게.",
+  promoTitle: "운세 올인원 정식판",
+  promoDesc: "모든 점술 모아 보기＋궁합＋질문 점술<br>지정일·월운·연운＋임시 저장과 최종 정리",
+  codeLabel: "해제 코드",
+  placeholder: "예: KON-XXXX-XXXX",
+  unlockBtn: "해제하기",
+  openBtn: "해제 코드 입력하기",
+  buyHtml: "아직 없다면: <a href=\"https://sho-ss.itch.io/uranai-zenbuiri-ko\" target=\"_blank\" rel=\"noopener\">itch.io에서 구매</a>",
+  note: "해제 코드는 구매자 파일 안에 있어. 해제 상태는 이 기기에만 저장돼.",
+  success: "해제됐어, 자기야. 모든 점술을 쓸 수 있어",
+  error: "코드가 맞지 않는 것 같아. 한 번 더 확인해 줘",
+  settingsTitle: "정식판 해제",
+  statusLocked: "지금은 무료판이야. 구매자 파일의 해제 코드를 넣으면 모든 점술을 쓸 수 있어.",
+  statusUnlocked: "정식판이 해제됐어. 모든 점술을 쓸 수 있어.",
+  reenter: "기기를 바꿀 때는 새 기기에서 같은 코드를 다시 넣어 줘.",
+  badgeFree: "무료판",
+  badgeFull: "정식판",
+  titleBase: "운세 올인원 ― 콘의 점집",
+  titleFreeSuffix: "(무료판)",
+  lockLabel: "정식판",
+  navSuffix: ""
+};
+/*UNLOCK_STRINGS_END*/
+const UNLOCK_HASH = "5e9a7d08604266c52313d3cb9eff793ccab08ec78a45922dea0dc20b5e45714a";
+const UNLOCK_SALT = "uranai-unlock-ko:";
+const UNLOCK_KEY = LS_KEY + "-unlock";
+
+function sha256Hex(ascii){
+  function rr(v,a){return (v>>>a)|(v<<(32-a));}
+  var maxWord=Math.pow(2,32),result="",words=[],asciiBitLength=ascii.length*8;
+  var hash=sha256Hex.h=sha256Hex.h||[],k=sha256Hex.k=sha256Hex.k||[];
+  var primeCounter=k.length,isComposite={};
+  for(var candidate=2;primeCounter<64;candidate++){
+    if(!isComposite[candidate]){
+      for(var i=0;i<313;i+=candidate){isComposite[i]=candidate;}
+      hash[primeCounter]=(Math.pow(candidate,.5)*maxWord)|0;
+      k[primeCounter++]=(Math.pow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii+="\x80";
+  while(ascii.length%64-56) ascii+="\x00";
+  for(var i=0;i<ascii.length;i++){
+    var j=ascii.charCodeAt(i); if(j>>8) return "";
+    words[i>>2]|=j<<((3-i)%4)*8;
+  }
+  words[words.length]=(asciiBitLength/maxWord)|0;
+  words[words.length]=asciiBitLength;
+  for(var j=0;j<words.length;){
+    var w=words.slice(j,j+=16),oldHash=hash;
+    hash=hash.slice(0,8);
+    for(var i=0;i<64;i++){
+      var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+      var temp1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]
+        +(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]
+          +(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      var temp2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash);
+      hash[4]=(hash[4]+temp1)|0;
+    }
+    for(var i=0;i<8;i++){hash[i]=(hash[i]+oldHash[i])|0;}
+  }
+  for(var i=0;i<8;i++){
+    for(var j=3;j+1;j--){
+      var b=(hash[i]>>(j*8))&255;
+      result+=((b<16)?"0":"")+b.toString(16);
+    }
+  }
+  return result;
+}
+function normalizeUnlockCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+function unlockCodeValid(code){const n=normalizeUnlockCode(code);return n.length>=8 && sha256Hex(UNLOCK_SALT+n)===UNLOCK_HASH;}
+function isUnlocked(){try{return unlockCodeValid(localStorage.getItem(UNLOCK_KEY)||"");}catch(e){return false;}}
+if(EDITION==="free" && isUnlocked()) IS_FREE=false;
 
 const $ = (sel, el) => (el || document).querySelector(sel);
 const $$ = (sel, el) => Array.from((el || document).querySelectorAll(sel));
@@ -2907,12 +2986,49 @@ function runMethod(methodId){
   if(m.inputs){ showInputForm(m); return; }
   const r=m.run(p,{}); if(r) showResult(r);
 }
+function unlockFormHTML(){
+  return '<div class="field"><label>'+U.codeLabel+'</label>'+
+    '<input type="text" class="unlock-code" placeholder="'+U.placeholder+'" '+
+    'autocomplete="off" autocapitalize="characters" spellcheck="false"></div>'+
+    '<button type="button" class="btn wide unlock-btn">'+U.unlockBtn+'</button>'+
+    '<p class="small">'+U.buyHtml+'</p>'+
+    '<p class="small">'+U.note+'</p>';
+}
+function bindUnlockForm(root){
+  const btn=$(".unlock-btn",root), input=$(".unlock-code",root);
+  if(!btn||!input) return;
+  btn.onclick=()=>tryUnlock(input.value);
+  input.onkeydown=e=>{ if(e.key==="Enter") tryUnlock(input.value); };
+}
+function tryUnlock(code){
+  if(!unlockCodeValid(code)){ if(typeof document!=="undefined") toast(U.error); return false; }
+  try{ localStorage.setItem(UNLOCK_KEY,normalizeUnlockCode(code)); }catch(e){}
+  IS_FREE=false; NAV=NAV_FULL;
+  try{
+    if(typeof document!=="undefined" && document.getElementById("app")){
+      buildNav(); refreshEditionChrome(); closeSheet(); render();
+    }
+  }catch(e){}
+  if(typeof document!=="undefined") toast(U.success);
+  return true;
+}
+function unlockSettingsHTML(){
+  if(EDITION!=="free") return "";
+  const unlocked=!IS_FREE;
+  return '<div class="card"><h3 style="margin-top:0">'+U.settingsTitle+'</h3>'+
+    '<p class="small">'+(unlocked?U.statusUnlocked:U.statusLocked)+'</p>'+
+    unlockFormHTML()+
+    '<p class="small">'+U.reenter+'</p></div>';
+}
 function showPromo(){
-  openSheet('<button class="sheet-close" data-close aria-label="닫기">×</button>'+
-   konBlock(konSay("거기서부터는 정식판의 즐거움이야. 20가지 점술 전부 모아 보기와 궁합·질문까지 콘이 전부 읽어 줄게."))+
-   '<div class="promo"><div class="p-title">운세 올인원 정식판</div>'+
-   '<p>20가지 점술 전부 모아 보기＋궁합 점술＋질문 점술<br>지정일·월간·연간 운세＋임시 저장과 최종 정리</p></div>');
-  $$("[data-close]",$("#sheet")).forEach(b=>b.onclick=closeSheet);
+  openSheet('<button class="sheet-close" data-close aria-label="close">×</button>'+
+   konBlock(konSay(U.konLine))+
+   '<div class="promo"><div class="p-title">'+U.promoTitle+'</div>'+
+   '<p>'+U.promoDesc+'</p></div>'+unlockFormHTML());
+  const sheet=$("#sheet");
+  $$("[data-close]",sheet).forEach(b=>b.onclick=closeSheet);
+  bindUnlockForm(sheet);
+  const input=$(".unlock-code",sheet); if(input&&input.focus) input.focus();
 }
 function showInputForm(m){
   const p=activeProfile(); let inner="";
@@ -3098,10 +3214,10 @@ function themeCountsHTML(results){
 }
 
 let currentScreen="home";
-const NAV = IS_FREE
-  ? [["home","☀","오늘"],["methods","✦","점치기"],["zukan","책","도감"],["settings","⚙","설정"]]
-  : [["home","☀","오늘"],["methods","✦","점치기"],["question","？","질문"],["calendar","달력","운세 달력"],
+const NAV_FREE = [["home","☀","오늘"],["methods","✦","점치기"],["zukan","책","도감"],["settings","⚙","설정"]];
+const NAV_FULL = [["home","☀","오늘"],["methods","✦","점치기"],["question","？","질문"],["calendar","달력","운세 달력"],
      ["compat","♥","궁합"],["saved","카드","임시 저장"],["settings","⚙","설정"]];
+let NAV = IS_FREE ? NAV_FREE : NAV_FULL;
 function greeting(date){
   const now=date||new Date(), h=now.getHours();
   let base;
@@ -3149,6 +3265,7 @@ function screenHome(){
   }else{
     html+='<div class="promo"><div class="p-title">정식판에서는 전부 읽을 수 있어</div>'+
       '<p>20가지 점술 전부 모아 보기＋궁합·질문＋월간·연간 운세.<br>무료판은 오늘 운세와 수비학·타로·운세제비야.</p></div>';
+    html+='<button type="button" class="btn wide" data-unlock-open>'+U.openBtn+'</button>';
   }
   html+='<p class="small">점술 결과는 오락으로 즐겨 주세요. 서양 점성술·사주명리는 근사 계산, 자미두수·숙요 점성술은 음력 환산에 의한 간이판, 베다 점성술은 근사 세차 환산의 간이판입니다.</p>';
   return html;
@@ -3184,7 +3301,7 @@ function screenMethods(){
     const locked=!methodAllowed(m.id);
     return '<button type="button" class="method'+(locked?" locked":"")+'" data-method="'+m.id+
       '" aria-label="'+esc(m.name)+(locked?"(정식판에서 쓸 수 있어요)":"")+'">'+
-      (locked?'<span class="lock">정식판</span>':"")+
+      (locked?'<span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'+U.lockLabel+'</span>':"")+
       '<div class="m-icon">'+esc(m.icon)+'</div><div class="m-name">'+(m.label||esc(m.name))+'</div>'+
       '<div class="m-sub">'+esc(m.sub)+'</div></button>';
   }).join("")+'</div>';
@@ -3447,12 +3564,13 @@ function screenZukan(){
   html+=ids.map(id=>{const m=METHOD_BY_ID[id];
     return '<details class="zukan"><summary>'+esc(m.icon)+' '+esc(m.name)+'</summary>'+
       '<div class="z-body"><p>'+esc(ZUKAN[id][0])+'</p><p>'+esc(ZUKAN[id][1]||"")+'</p></div></details>';}).join("");
-  if(IS_FREE) html+='<div class="promo"><div class="p-title">정식판에서는 20가지 점술 전부 도감을 읽을 수 있어</div></div>';
+  if(IS_FREE){ html+='<div class="promo"><div class="p-title">정식판에서는 20가지 점술 전부 도감을 읽을 수 있어</div></div>'; html+='<button type="button" class="btn wide" data-unlock-open>'+U.openBtn+'</button>'; }
   return html;
 }
 
 function screenSettings(){
   let html='<h2>설정</h2>';
+  html+=unlockSettingsHTML();
   html+='<div class="card"><h3 style="margin-top:0">카드 뽑는 법 (모든 점술 공통)</h3>'+drawModeSegHTML()+
     '<p class="small">’직접 고르기’는 뒤집힌 카드/쪽지를 놓고 탭으로 고르는 방식,'+
     '’자동 처리’는 자동으로 뽑는 방식이야. 설정은 다음에도 기억하고 있어.</p></div>';
@@ -3524,6 +3642,7 @@ function profileFormHTML(p){
     '<button class="btn ghost" id="pfCancel">그만두기</button></div>';
 }
 function bindSettings(){
+  bindUnlockForm(document);
   bindDrawModeSeg(document);
   $$("[data-sound]").forEach(b=>b.onclick=()=>{
     state.settings.sound=b.dataset.sound==="on"; persist(); render();
@@ -3718,9 +3837,22 @@ function registerServiceWorker(){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   }catch(err){  }
 }
+function buildNav(){
+  $("#bottomNav").innerHTML=NAV.map(n=>
+    '<button type="button" data-screen="'+n[0]+'" aria-label="'+n[2]+U.navSuffix+'"><span class="n-icon" aria-hidden="true">'+n[1]+'</span>'+n[2]+'</button>').join("");
+  $$("#bottomNav button").forEach(b=>b.onclick=()=>goScreen(b.dataset.screen));
+}
+function refreshEditionChrome(){
+  $("#editionBadge").textContent=IS_FREE?U.badgeFree:U.badgeFull;
+  document.title=U.titleBase+(IS_FREE?U.titleFreeSuffix:"");
+}
 function init(){
   registerServiceWorker();
   document.addEventListener("pointerdown",()=>ensureAudio(),{once:true});
+  document.addEventListener("click",e=>{
+    const t=e.target&&e.target.closest?e.target.closest("[data-unlock-open]"):null;
+    if(t) showPromo();
+  });
   document.addEventListener("click",e=>{
     const b=e.target&&e.target.closest?e.target.closest("button"):null;
     if(!b||b.disabled) return;
@@ -3728,11 +3860,8 @@ function init(){
     if(b.hasAttribute("data-sound")) return;
     playSound("tap");
   });
-  $("#editionBadge").textContent=IS_FREE?"무료판":"정식판";
-  document.title="운세 올인원 ― 콘의 점집"+(IS_FREE?"(무료판)":"");
-  $("#bottomNav").innerHTML=NAV.map(n=>
-    '<button type="button" data-screen="'+n[0]+'" aria-label="'+n[2]+' 화면"><span class="n-icon" aria-hidden="true">'+n[1]+'</span>'+n[2]+'</button>').join("");
-  $$("#bottomNav button").forEach(b=>b.onclick=()=>goScreen(b.dataset.screen));
+  refreshEditionChrome();
+  buildNav();
   syncProfileBar();
   $("#profileSelect").onchange=e=>{
     state.activeProfileId=e.target.value; persist(); render();
@@ -3760,7 +3889,7 @@ if(typeof module!=="undefined"&&module.exports){
     shareCardModel,wrapCardLines,seasonalInfo,greeting,shouldShowOnboarding,onboardingHTML,
     ZODIAC12,branchRelation,zodiac12Result,ANGEL_DIGITS,angelNumberResult,LENORMAND,lenormandResult,
     LENORMAND9_POS,lenormand9Result,playSound,reducedMotion,FOX_ORACLE,foxOracleResult,cardBackHTML,faceCardsHTML,resultSheetHTML,
-    vedaResult,vedaMoon,NAKSHATRAS,VEDA_RASHI,sanitizeHistory,recordTodayHistory,historySeries,historyHTML,STROKE_DICT,getState:()=>state};
+    vedaResult,vedaMoon,NAKSHATRAS,VEDA_RASHI,sanitizeHistory,recordTodayHistory,historySeries,historyHTML,STROKE_DICT,getState:()=>state,unlockCodeValid,isUnlocked,normalizeUnlockCode,tryUnlock,methodAllowed,screenAllowed,isFree:()=>IS_FREE,navItems:()=>NAV,showPromo,unlockSettingsHTML};
 }
 </script>
 </body>
